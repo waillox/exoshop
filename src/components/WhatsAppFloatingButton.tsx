@@ -15,15 +15,16 @@ export const WhatsAppFloatingButton = () => {
         <motion.button
             initial={{ scale: 0, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
-            whileHover={{ scale: 1.1 }}
-            whileTap={{ scale: 0.9 }}
+            transition={{ delay: 1.5, type: 'spring', stiffness: 200 }}
+            whileHover={{ scale: 1.08 }}
+            whileTap={{ scale: 0.92 }}
             onClick={handleClick}
-            className="fixed bottom-6 right-6 z-[60] bg-emerald-500 text-black p-4 rounded-full shadow-2xl shadow-emerald-500/40 border-2 border-white/20 hover:bg-emerald-400 transition-colors"
+            className="fixed bottom-8 right-8 z-[60] w-14 h-14 bg-gradient-to-br from-emerald-400 to-teal-500 text-black rounded-2xl shadow-2xl shadow-emerald-500/30 flex items-center justify-center hover:shadow-emerald-500/40 transition-shadow duration-300 animate-pulse-glow"
         >
-            <MessageCircle className="w-7 h-7" />
-            <span className="absolute -top-1 -right-1 flex h-4 w-4">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-4 w-4 bg-emerald-500"></span>
+            <MessageCircle className="w-6 h-6" />
+            <span className="absolute -top-0.5 -right-0.5 flex h-3.5 w-3.5">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-300 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-emerald-400 border-2 border-[#0a0a0a]"></span>
             </span>
         </motion.button>
     );

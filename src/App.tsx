@@ -31,10 +31,18 @@ function App() {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-black flex flex-col items-center justify-center font-black uppercase text-emerald-500 tracking-[0.5em] gap-6 animate-pulse">
-        <div className="w-16 h-px bg-emerald-500/20" />
-        ExoShop
-        <div className="w-16 h-px bg-emerald-500/20" />
+      <div className="min-h-screen bg-[#0a0a0a] flex flex-col items-center justify-center gap-8">
+        {/* Glow orb */}
+        <div className="relative">
+          <div className="absolute inset-0 w-20 h-20 rounded-full bg-emerald-500/20 blur-xl animate-pulse" />
+          <div className="relative w-20 h-20 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center animate-pulse">
+            <span className="text-black font-extrabold text-2xl tracking-tighter">E</span>
+          </div>
+        </div>
+        <div className="space-y-2 text-center">
+          <p className="font-extrabold uppercase text-white tracking-[0.3em] text-sm">ExoShop</p>
+          <p className="text-neutral-600 text-[10px] font-bold uppercase tracking-[0.2em]">Loading Experience</p>
+        </div>
       </div>
     );
   }
@@ -68,16 +76,16 @@ function App() {
         position="bottom-right"
         toastOptions={{
           style: {
-            background: theme === 'dark' ? '#0a0a0a' : '#fff',
-            color: theme === 'dark' ? '#fff' : '#000',
-            border: theme === 'dark' ? '1px solid #1a1a1a' : '1px solid #e2e8f0',
-            borderRadius: '2rem',
-            padding: '1.25rem 2rem',
-            fontWeight: 800,
+            background: '#0a0a0a',
+            color: '#fff',
+            border: '1px solid rgba(255,255,255,0.06)',
+            borderRadius: '1rem',
+            padding: '1rem 1.5rem',
+            fontWeight: 700,
             fontSize: '12px',
-            textTransform: 'uppercase',
-            letterSpacing: '0.1em',
-            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
+            letterSpacing: '0.05em',
+            boxShadow: '0 25px 60px -12px rgba(0, 0, 0, 0.7)',
+            backdropFilter: 'blur(20px)',
           },
         }}
       />

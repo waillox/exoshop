@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ShoppingCart, Star, Flame, Sparkles } from 'lucide-react';
+import { ShoppingCart, Star, Flame, Sparkles, ArrowUpRight } from 'lucide-react';
 import { Product } from '../lib/supabase';
 import { formatPrice } from '../lib/utils';
 import { useCart } from '../store/useCart';
@@ -14,9 +14,9 @@ interface ProductCardProps {
 
 const StarRating = ({ rating }: { rating: number }) => {
   return (
-    <div className="flex items-center gap-1">
-      <Star className="w-3 h-3 text-emerald-500 fill-emerald-500" />
-      <span className="text-neutral-500 text-[10px] font-bold uppercase tracking-widest">
+    <div className="flex items-center gap-1.5">
+      <Star className="w-3 h-3 text-emerald-400 fill-emerald-400" />
+      <span className="text-neutral-500 text-[10px] font-bold tracking-wider">
         {rating > 0 ? rating.toFixed(1) : 'New'}
       </span>
     </div>
@@ -39,72 +39,87 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({ product }) 
 
   return (
     <motion.div
-      className="group relative bg-neutral-900 border border-neutral-800 rounded-2xl overflow-hidden hover:border-emerald-500/30 transition-all duration-500 hover:shadow-[0_0_30px_rgba(16,185,129,0.1)]"
+      whileHover={{ y: -4 }}
+      transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+      className="group relative glass-card rounded-3xl overflow-hidden transition-all duration-500 hover:shadow-[0_0_60px_rgba(16,185,129,0.08)]"
     >
-      <Link to={`/product/${product.id}`} className="block relative aspect-square overflow-hidden p-3">
-        <div className="w-full h-full rounded-xl overflow-hidden relative">
+      {/* Image Section */}
+      <Link to={`/product/${product.id}`} className="block relative aspect-[4/5] overflow-hidden p-3">
+        <div className="w-full h-full rounded-2xl overflow-hidden relative bg-neutral-900">
           <img
             src={product.image_url}
             alt={product.name}
-            className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
+            className="w-full h-full object-cover transition-all duration-700 group-hover:scale-110"
             loading="lazy"
           />
-          {/* Dark Overlay on Hover */}
-          <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+          {/* Gradient overlay on hover */}
+          <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
         </div>
 
         {/* Badges */}
-        <div className="absolute top-6 left-6 flex flex-col gap-2 z-10 text-[9px] font-black uppercase tracking-widest">
+        <div className="absolute top-6 left-6 flex flex-col gap-2 z-10">
           {product.best_seller && (
-            <span className="bg-white text-black px-2 py-1 rounded-md flex items-center gap-1">
+            <span className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-white/90 backdrop-blur-md text-black text-[9px] font-extrabold uppercase tracking-widest shadow-lg">
               <Sparkles className="w-3 h-3 text-emerald-500" /> Elite
             </span>
           )}
           {isFlashSale && (
-            <span className="bg-emerald-500 text-black px-2 py-1 rounded-md flex items-center gap-1">
+            <span className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-emerald-500 text-black text-[9px] font-extrabold uppercase tracking-widest shadow-lg shadow-emerald-500/30">
               <Flame className="w-3 h-3" /> Sale
             </span>
           )}
         </div>
 
-        {/* Quick Add / Wishlist Overlay */}
-        <div className="absolute top-6 right-6 z-10 opacity-0 group-hover:opacity-100 translate-y-2 group-hover:translate-y-0 transition-all duration-500">
+        {/* Wishlist + Quick View on Hover */}
+        <div className="absolute top-6 right-6 z-10 flex flex-col gap-2 opacity-0 group-hover:opacity-100 translate-y-2 group-hover:translate-y-0 transition-all duration-500">
           <WishlistButton productId={product.id} size="sm" />
+        </div>
+
+        {/* Quick view arrow */}
+        <div className="absolute bottom-6 right-6 z-10 opacity-0 group-hover:opacity-100 translate-y-2 group-hover:translate-y-0 transition-all duration-500 delay-75">
+          <div className="w-10 h-10 rounded-full bg-white/10 backdrop-blur-md flex items-center justify-center text-white hover:bg-white/20 transition-colors">
+            <ArrowUpRight className="w-4 h-4" />
+          </div>
         </div>
       </Link>
 
-      <div className="px-6 pb-6 pt-2 space-y-4">
-        <div className="space-y-1">
+      {/* Info Section */}
+      <div className="px-5 pb-5 pt-1 space-y-3">
+        <div className="space-y-1.5">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest">{product.category}</span>
+            <span className="text-[10px] font-bold text-neutral-600 uppercase tracking-[0.15em]">{product.category}</span>
             <StarRating rating={product.avg_rating || product.rating || 0} />
           </div>
           <Link to={`/product/${product.id}`}>
-            <h3 className="text-lg font-bold text-white group-hover:text-emerald-500 transition-colors line-clamp-1">
+            <h3 className="text-[15px] font-bold text-white group-hover:text-emerald-400 transition-colors duration-300 line-clamp-1 tracking-tight">
               {product.name}
             </h3>
           </Link>
         </div>
 
-        <div className="flex items-center justify-between pt-2">
+        <div className="flex items-center justify-between pt-1">
           <div className="flex flex-col">
-            <span className="text-xl font-bold text-white tracking-tight">{formatPrice(displayPrice || 0)}</span>
-            {isFlashSale && <span className="text-[10px] text-neutral-600 line-through font-bold">{formatPrice(product.price)}</span>}
+            <span className="text-xl font-extrabold text-white tracking-tight">{formatPrice(displayPrice || 0)}</span>
+            {isFlashSale && (
+              <span className="text-[10px] text-neutral-600 line-through font-bold">{formatPrice(product.price)}</span>
+            )}
           </div>
 
-          <button
+          <motion.button
+            whileTap={{ scale: 0.9 }}
             onClick={handleAddToCart}
             disabled={product.stock <= 0}
-            className="w-10 h-10 bg-white text-black rounded-lg flex items-center justify-center hover:bg-emerald-500 transition-colors active:scale-90 disabled:opacity-10"
+            className="w-11 h-11 rounded-xl bg-white/[0.06] border border-white/[0.08] text-white flex items-center justify-center hover:bg-emerald-500 hover:border-emerald-500 hover:text-black transition-all duration-300 disabled:opacity-10 disabled:cursor-not-allowed shadow-lg shadow-black/20"
           >
             <ShoppingCart className="w-4 h-4" />
-          </button>
+          </motion.button>
         </div>
       </div>
 
+      {/* Out of Stock Overlay */}
       {product.stock <= 0 && (
-        <div className="absolute inset-0 bg-black/60 backdrop-blur-[1px] flex items-center justify-center z-20 pointer-events-none">
-          <span className="text-neutral-500 font-bold uppercase text-[10px] tracking-[0.4em]">Vault Empty</span>
+        <div className="absolute inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-20 pointer-events-none rounded-3xl">
+          <span className="text-neutral-500 font-extrabold uppercase text-[10px] tracking-[0.4em]">Sold Out</span>
         </div>
       )}
     </motion.div>

@@ -14,19 +14,19 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
     const isAdminPage = location.pathname.startsWith('/admin');
 
     return (
-        <div className="min-h-screen flex flex-col bg-black text-white selection:bg-emerald-500/30 selection:text-emerald-500">
+        <div className="min-h-screen flex flex-col bg-[#0a0a0a] text-white selection:bg-emerald-500/30 selection:text-emerald-500">
             <div className="flex flex-1">
                 {/* Admin-only Sidebar */}
                 {isAdminPage && <Sidebar />}
 
                 <div className="flex-1 flex flex-col min-w-0">
-                    {/* Top Navbar - Sticky for Public, Variable for Admin */}
+                    {/* Top Navbar */}
                     <Navbar />
 
-                    {/* Main Content: pt-16 to accommodate the h-16 Navbar */}
+                    {/* Main Content */}
                     <main className={isAdminPage
                         ? 'flex-1 pt-20 px-8 max-w-7xl mx-auto w-full space-y-6'
-                        : 'flex-1 pt-16 w-full'
+                        : 'flex-1 w-full'
                     }>
                         {children}
                     </main>

@@ -108,9 +108,17 @@ app.post("/api/orders", async (req, res) => {
       .single();
     if (orderError) throw orderError;
 
-    // Deduct points from profile
+    // Deduct points from profile + record redemption transaction
     if (pointsUsed > 0 && orderData.user_id) {
-      await supabaseAdmin.rpc('deduct_reward_points', { user_id: orderData.user_id, points: pointsUsed });
+      const { data: redeemResult } = await supabaseAdmin.rpc('redeem_points_for_order', {
+        p_user_id: orderData.user_id,
+        p_order_id: order.id,
+        p_points: pointsUsed
+      });
+      if (!redeemResult) {
+        // Fallback: use old method if new RPC not yet deployed
+        await supabaseAdmin.rpc('deduct_reward_points', { user_id: orderData.user_id, points: pointsUsed });
+      }
     }
 
     // Create Items + Update Stock
@@ -185,6 +193,23 @@ app.patch("/api/orders/:id/status", async (req, res) => {
       .single();
     if (updateError) throw updateError;
 
+    // Award points when order is confirmed (duplicate-safe via RPC)
+    if (status === "confirmed" && currentOrder.status !== "confirmed" && currentOrder.user_id) {
+      try {
+        const { data: pointsAwarded } = await supabaseAdmin.rpc('award_points_for_order', {
+          p_user_id: currentOrder.user_id,
+          p_order_id: id,
+          p_order_total: updatedOrder.total_amount
+        });
+        if (pointsAwarded && pointsAwarded > 0) {
+          console.log(`Awarded ${pointsAwarded} points to user ${currentOrder.user_id} for order ${id}`);
+        }
+      } catch (pointsError) {
+        // Non-blocking: log but don't fail the status update
+        console.error("Points award error (non-blocking):", pointsError);
+      }
+    }
+
     res.json(updatedOrder);
   } catch (error: any) {
     console.error("Status update error:", error);
@@ -220,6 +245,80 @@ app.get("/api/admin/customers", async (req, res) => {
     res.json(customers);
   } catch (e: any) {
     res.status(500).json({ error: e.message });
+  }
+});
+
+// ============================================
+// Points & Rewards APIs
+// ============================================
+
+// Validate and preview points application (server-side validation)
+app.post("/api/points/apply", async (req, res) => {
+  const { user_id, points, subtotal } = req.body;
+
+  if (!user_id || points === undefined || !subtotal) {
+    return res.status(400).json({ error: "Missing required fields" });
+  }
+
+  try {
+    // Fetch current balance
+    const { data: profile, error } = await supabaseAdmin
+      .from("profiles")
+      .select("reward_points")
+      .eq("id", user_id)
+      .single();
+
+    if (error || !profile) {
+      return res.status(404).json({ error: "Profile not found" });
+    }
+
+    const availablePoints = profile.reward_points || 0;
+    const maxRedeemable = Math.min(availablePoints, Math.floor(subtotal * 10)); // Can't discount more than subtotal
+    const validPoints = Math.min(Math.max(0, points), maxRedeemable);
+    const discountAmount = validPoints / 10; // 10 points = 1 MAD
+    const adjustedTotal = Math.max(0, subtotal - discountAmount);
+
+    res.json({
+      valid: true,
+      availablePoints,
+      pointsToApply: validPoints,
+      discountAmount,
+      adjustedTotal,
+    });
+  } catch (error: any) {
+    console.error("Points apply error:", error);
+    res.status(500).json({ error: "Failed to validate points" });
+  }
+});
+
+// Get points transaction history for a user
+app.get("/api/points/history/:userId", async (req, res) => {
+  const { userId } = req.params;
+
+  try {
+    const { data, error } = await supabaseAdmin
+      .from("points_transactions")
+      .select("*")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(50);
+
+    if (error) throw error;
+
+    // Also get current balance
+    const { data: profile } = await supabaseAdmin
+      .from("profiles")
+      .select("reward_points")
+      .eq("id", userId)
+      .single();
+
+    res.json({
+      transactions: data || [],
+      currentBalance: profile?.reward_points || 0,
+    });
+  } catch (error: any) {
+    console.error("Points history error:", error);
+    res.status(500).json({ error: "Failed to fetch points history" });
   }
 });
 

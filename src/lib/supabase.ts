@@ -125,3 +125,13 @@ export type AnalyticsEvent = {
   metadata?: any;
   created_at: string;
 };
+
+export type PointsTransaction = {
+  id: string;
+  user_id: string;
+  order_id?: string;
+  points: number;
+  type: 'earn' | 'redeem';
+  description?: string;
+  created_at: string;
+};
