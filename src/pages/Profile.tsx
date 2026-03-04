@@ -3,14 +3,15 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../store/useAuth';
 import { useWishlist } from '../store/useWishlist';
 import { useI18n } from '../lib/i18n';
-import { supabase, Order, OrderItem } from '../lib/supabase';
+import { supabase, Order, OrderItem, PointsTransaction } from '../lib/supabase';
 import { formatPrice } from '../lib/utils';
-import { motion } from 'motion/react';
+import { motion, AnimatePresence } from 'motion/react';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import {
     User, Package, Heart, Settings, Loader2, LogOut,
-    Clock, CheckCircle, Truck, Sparkles, TrendingUp, Printer, ArrowRight, XCircle
+    Clock, CheckCircle, Truck, Sparkles, TrendingUp, Printer, ArrowRight, XCircle,
+    Gift, ArrowDown, ArrowUp, Coins
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 
@@ -54,16 +55,22 @@ export const Profile = () => {
     const { t } = useI18n();
     const navigate = useNavigate();
 
-    const [activeTab, setActiveTab] = useState<'orders' | 'wishlist' | 'settings'>('orders');
+    const [activeTab, setActiveTab] = useState<'orders' | 'rewards' | 'wishlist' | 'settings'>('orders');
     const [orders, setOrders] = useState<Order[]>([]);
     const [orderItems, setOrderItems] = useState<Record<string, OrderItem[]>>({});
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
 
+    // Points state
+    const [pointsTransactions, setPointsTransactions] = useState<PointsTransaction[]>([]);
+    const [pointsBalance, setPointsBalance] = useState(0);
+    const [pointsLoading, setPointsLoading] = useState(false);
+
     const [form, setForm] = useState({ full_name: '', phone_number: '', city: '', address: '' });
 
     useEffect(() => { if (user) { fetchOrders(); fetchWishlist(); fetchProfile(); } }, [user]);
     useEffect(() => { if (profile) setForm({ full_name: profile.full_name || '', phone_number: profile.phone_number || '', city: profile.city || '', address: profile.address || '' }); }, [profile]);
+    useEffect(() => { if (activeTab === 'rewards' && user) fetchPointsHistory(); }, [activeTab, user]);
 
     async function fetchOrders() {
         if (!user) return;
@@ -77,6 +84,22 @@ export const Profile = () => {
             }
         }
         setLoading(false);
+    }
+
+    async function fetchPointsHistory() {
+        if (!user) return;
+        setPointsLoading(true);
+        try {
+            const response = await fetch(`/api/points/history/${user.id}`);
+            if (response.ok) {
+                const data = await response.json();
+                setPointsTransactions(data.transactions || []);
+                setPointsBalance(data.currentBalance || 0);
+            }
+        } catch (error) {
+            console.error('Failed to fetch points history:', error);
+        }
+        setPointsLoading(false);
     }
 
     async function handleSaveProfile() {
@@ -97,6 +120,10 @@ export const Profile = () => {
 
     if (loading && !profile) return <div className="flex items-center justify-center py-20"><Loader2 className="animate-spin w-8 h-8 text-emerald-500" /></div>;
 
+    // Calculate total earned and redeemed
+    const totalEarned = pointsTransactions.filter(t => t.type === 'earn').reduce((acc, t) => acc + t.points, 0);
+    const totalRedeemed = pointsTransactions.filter(t => t.type === 'redeem').reduce((acc, t) => acc + t.points, 0);
+
     return (
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-32">
             <div className="grid grid-cols-1 lg:grid-cols-4 gap-12">
@@ -109,7 +136,7 @@ export const Profile = () => {
                         <p className="text-zinc-500 text-xs truncate mb-6">{user?.email}</p>
 
                         <div className="bg-[var(--background)] border border-[var(--border)] rounded-2xl p-4 mb-8">
-                            <p className="text-zinc-500 text-[10px] font-black uppercase tracking-widest mb-1">Unused Points</p>
+                            <p className="text-zinc-500 text-[10px] font-black uppercase tracking-widest mb-1">Reward Points</p>
                             <div className="flex items-center justify-center gap-2">
                                 <Sparkles className="w-5 h-5 text-emerald-500" />
                                 <span className="text-3xl font-black text-[var(--foreground)]">{profile?.reward_points || 0}</span>
@@ -118,7 +145,12 @@ export const Profile = () => {
                         </div>
 
                         <nav className="space-y-1">
-                            {[{ key: 'orders' as const, icon: Package, label: 'My Orders' }, { key: 'wishlist' as const, icon: Heart, label: 'Wishlist' }, { key: 'settings' as const, icon: Settings, label: 'Settings' }].map(({ key, icon: Icon, label }) => (
+                            {[
+                                { key: 'orders' as const, icon: Package, label: 'My Orders' },
+                                { key: 'rewards' as const, icon: Gift, label: 'Rewards' },
+                                { key: 'wishlist' as const, icon: Heart, label: 'Wishlist' },
+                                { key: 'settings' as const, icon: Settings, label: 'Settings' },
+                            ].map(({ key, icon: Icon, label }) => (
                                 <button key={key} onClick={() => setActiveTab(key)} className={cn("w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl font-black transition-all text-xs uppercase tracking-widest", activeTab === key ? "bg-[var(--foreground)] text-[var(--background)] shadow-xl" : "text-zinc-500 hover:text-[var(--foreground)] hover:bg-[var(--foreground)]/5")}>
                                     <Icon className="w-4 h-4" />{label}
                                 </button>
@@ -129,6 +161,7 @@ export const Profile = () => {
 
                 {/* Content */}
                 <div className="lg:col-span-3">
+                    {/* ORDERS TAB */}
                     {activeTab === 'orders' && (
                         <div className="space-y-8">
                             <div className="flex items-center justify-between"><h2 className="text-3xl font-black text-[var(--foreground)] tracking-tight">Orders History</h2><TrendingUp className="w-6 h-6 text-emerald-500" /></div>
@@ -159,6 +192,143 @@ export const Profile = () => {
                             )}
                         </div>
                     )}
+
+                    {/* REWARDS TAB */}
+                    {activeTab === 'rewards' && (
+                        <div className="space-y-8">
+                            <div className="flex items-center justify-between">
+                                <h2 className="text-3xl font-black text-[var(--foreground)] tracking-tight">Rewards & Points</h2>
+                                <Gift className="w-6 h-6 text-emerald-500" />
+                            </div>
+
+                            {/* Stats Cards */}
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+                                <motion.div
+                                    initial={{ opacity: 0, y: 20 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    className="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-6 space-y-3"
+                                >
+                                    <div className="flex items-center gap-2">
+                                        <div className="w-10 h-10 rounded-xl bg-emerald-500/10 flex items-center justify-center">
+                                            <Coins className="w-5 h-5 text-emerald-500" />
+                                        </div>
+                                        <span className="text-zinc-500 text-[10px] font-black uppercase tracking-widest">Balance</span>
+                                    </div>
+                                    <p className="text-4xl font-black text-[var(--foreground)]">{pointsBalance || profile?.reward_points || 0}</p>
+                                    <p className="text-emerald-500 text-xs font-bold">≈ {formatPrice((pointsBalance || profile?.reward_points || 0) / 10)} value</p>
+                                </motion.div>
+
+                                <motion.div
+                                    initial={{ opacity: 0, y: 20 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    transition={{ delay: 0.1 }}
+                                    className="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-6 space-y-3"
+                                >
+                                    <div className="flex items-center gap-2">
+                                        <div className="w-10 h-10 rounded-xl bg-emerald-500/10 flex items-center justify-center">
+                                            <ArrowUp className="w-5 h-5 text-emerald-500" />
+                                        </div>
+                                        <span className="text-zinc-500 text-[10px] font-black uppercase tracking-widest">Total Earned</span>
+                                    </div>
+                                    <p className="text-4xl font-black text-emerald-500">+{totalEarned}</p>
+                                    <p className="text-zinc-500 text-xs font-bold">{pointsTransactions.filter(t => t.type === 'earn').length} transactions</p>
+                                </motion.div>
+
+                                <motion.div
+                                    initial={{ opacity: 0, y: 20 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    transition={{ delay: 0.2 }}
+                                    className="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-6 space-y-3"
+                                >
+                                    <div className="flex items-center gap-2">
+                                        <div className="w-10 h-10 rounded-xl bg-orange-500/10 flex items-center justify-center">
+                                            <ArrowDown className="w-5 h-5 text-orange-500" />
+                                        </div>
+                                        <span className="text-zinc-500 text-[10px] font-black uppercase tracking-widest">Total Redeemed</span>
+                                    </div>
+                                    <p className="text-4xl font-black text-orange-500">-{totalRedeemed}</p>
+                                    <p className="text-zinc-500 text-xs font-bold">{pointsTransactions.filter(t => t.type === 'redeem').length} transactions</p>
+                                </motion.div>
+                            </div>
+
+                            {/* How it works */}
+                            <div className="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-6">
+                                <h3 className="text-[10px] font-black uppercase tracking-widest text-zinc-500 mb-4">How Points Work</h3>
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                    <div className="bg-[var(--background)] border border-[var(--border)] rounded-2xl p-4 space-y-2">
+                                        <p className="text-[var(--foreground)] font-bold text-sm">🛒 Earn Points</p>
+                                        <p className="text-zinc-500 text-xs">Earn 1 point for every 10 MAD spent on confirmed orders.</p>
+                                    </div>
+                                    <div className="bg-[var(--background)] border border-[var(--border)] rounded-2xl p-4 space-y-2">
+                                        <p className="text-[var(--foreground)] font-bold text-sm">💰 Redeem Points</p>
+                                        <p className="text-zinc-500 text-xs">Use 10 points = 1 MAD discount at checkout.</p>
+                                    </div>
+                                    <div className="bg-[var(--background)] border border-[var(--border)] rounded-2xl p-4 space-y-2">
+                                        <p className="text-[var(--foreground)] font-bold text-sm">✅ Auto-Award</p>
+                                        <p className="text-zinc-500 text-xs">Points are automatically credited when your order is confirmed.</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Transaction History */}
+                            <div className="bg-[var(--card)] border border-[var(--border)] rounded-[40px] overflow-hidden shadow-xl">
+                                <div className="p-8 border-b border-[var(--border)]">
+                                    <h3 className="text-lg font-black text-[var(--foreground)]">Transaction History</h3>
+                                </div>
+                                {pointsLoading ? (
+                                    <div className="flex items-center justify-center py-16">
+                                        <Loader2 className="animate-spin w-6 h-6 text-emerald-500" />
+                                    </div>
+                                ) : pointsTransactions.length === 0 ? (
+                                    <div className="p-16 text-center">
+                                        <Coins className="w-16 h-16 text-zinc-700 mx-auto mb-4" />
+                                        <h3 className="text-[var(--foreground)] font-black text-xl mb-2">No transactions yet</h3>
+                                        <p className="text-zinc-500 text-sm">Place your first order to start earning points!</p>
+                                    </div>
+                                ) : (
+                                    <div className="divide-y divide-[var(--border)]">
+                                        {pointsTransactions.map((txn, index) => (
+                                            <motion.div
+                                                key={txn.id}
+                                                initial={{ opacity: 0, x: -10 }}
+                                                animate={{ opacity: 1, x: 0 }}
+                                                transition={{ delay: index * 0.03 }}
+                                                className="flex items-center justify-between p-6 hover:bg-[var(--foreground)]/[0.02] transition-colors"
+                                            >
+                                                <div className="flex items-center gap-4">
+                                                    <div className={cn(
+                                                        "w-10 h-10 rounded-xl flex items-center justify-center",
+                                                        txn.type === 'earn' ? "bg-emerald-500/10" : "bg-orange-500/10"
+                                                    )}>
+                                                        {txn.type === 'earn' ? (
+                                                            <ArrowUp className="w-5 h-5 text-emerald-500" />
+                                                        ) : (
+                                                            <ArrowDown className="w-5 h-5 text-orange-500" />
+                                                        )}
+                                                    </div>
+                                                    <div>
+                                                        <p className="text-[var(--foreground)] font-bold text-sm">
+                                                            {txn.type === 'earn' ? 'Points Earned' : 'Points Redeemed'}
+                                                        </p>
+                                                        <p className="text-zinc-500 text-[11px] mt-0.5">{txn.description || (txn.order_id ? `Order #${txn.order_id.slice(0, 8)}` : 'Reward')}</p>
+                                                        <p className="text-zinc-600 text-[10px] font-bold mt-1">{format(new Date(txn.created_at), 'MMM dd, yyyy • HH:mm')}</p>
+                                                    </div>
+                                                </div>
+                                                <span className={cn(
+                                                    "text-xl font-black",
+                                                    txn.type === 'earn' ? "text-emerald-500" : "text-orange-500"
+                                                )}>
+                                                    {txn.type === 'earn' ? '+' : '-'}{txn.points}
+                                                </span>
+                                            </motion.div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* WISHLIST TAB */}
                     {activeTab === 'wishlist' && (
                         <div className="space-y-8">
                             <h2 className="text-3xl font-black text-[var(--foreground)] tracking-tight">Your Favorites</h2>
@@ -176,6 +346,8 @@ export const Profile = () => {
                             )}
                         </div>
                     )}
+
+                    {/* SETTINGS TAB */}
                     {activeTab === 'settings' && (
                         <div className="space-y-8">
                             <h2 className="text-3xl font-black text-[var(--foreground)] tracking-tight">Profile Settings</h2>

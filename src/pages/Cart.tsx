@@ -4,7 +4,7 @@ import { useAuth } from '../store/useAuth';
 import { useI18n } from '../lib/i18n';
 import { formatPrice } from '../lib/utils';
 import { trackEvent } from '../lib/analytics';
-import { Trash2, ShoppingBag, ArrowRight, Loader2, CheckCircle2, Minus, Plus, ShieldCheck, Tag, X, User, Sparkles, Flame } from 'lucide-react';
+import { Trash2, ShoppingBag, ArrowRight, Loader2, CheckCircle2, Minus, Plus, ShieldCheck, Tag, X, User, Sparkles, Flame, Gift, Coins } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { useForm } from 'react-hook-form';
@@ -24,12 +24,15 @@ type CheckoutForm = z.infer<typeof checkoutSchema>;
 
 export const Cart = () => {
   const { items, removeItem, updateQuantity, subtotal, total, clearCart, getDiscount, usePoints, rewardPointsUsed } = useCart();
-  const { user, profile } = useAuth();
+  const { user, profile, fetchProfile } = useAuth();
   const { t } = useI18n();
   const [isCheckingOut, setIsCheckingOut] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [orderSuccess, setOrderSuccess] = useState<string | null>(null);
   const [pointsToUse, setPointsToUse] = useState(0);
+  const [pointsValidating, setPointsValidating] = useState(false);
+  const [pointsPreview, setPointsPreview] = useState<{ discountAmount: number; adjustedTotal: number; pointsToApply: number } | null>(null);
+  const [earnedPoints, setEarnedPoints] = useState(0);
 
   const { register, handleSubmit, formState: { errors } } = useForm<CheckoutForm>({
     resolver: zodResolver(checkoutSchema),
@@ -47,17 +50,65 @@ export const Cart = () => {
 
   const discountAmount = getDiscount();
   const finalTotal = total();
+  const potentialEarnPoints = Math.floor(finalTotal / 10);
 
-  const handleApplyPoints = () => {
-    const maxPoints = Math.min(profile?.reward_points || 0, Math.floor(subtotal() * 10));
-    if (pointsToUse > maxPoints) {
-      toast.error(`Max points: ${maxPoints}`);
-      setPointsToUse(maxPoints);
-      usePoints(maxPoints);
-    } else {
-      usePoints(pointsToUse);
-      toast.success('Points applied!');
+  const handleApplyPoints = async () => {
+    if (!user) {
+      toast.error('Please sign in to use points');
+      return;
     }
+
+    if (pointsToUse <= 0) {
+      toast.error('Enter a valid points amount');
+      return;
+    }
+
+    setPointsValidating(true);
+    try {
+      const response = await fetch('/api/points/apply', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          user_id: user.id,
+          points: pointsToUse,
+          subtotal: subtotal(),
+        }),
+      });
+
+      if (!response.ok) {
+        const err = await response.json();
+        throw new Error(err.error || 'Failed to validate points');
+      }
+
+      const data = await response.json();
+
+      if (data.valid) {
+        setPointsToUse(data.pointsToApply);
+        usePoints(data.pointsToApply);
+        setPointsPreview({
+          discountAmount: data.discountAmount,
+          adjustedTotal: data.adjustedTotal,
+          pointsToApply: data.pointsToApply,
+        });
+        toast.success(`${data.pointsToApply} points applied! (-${formatPrice(data.discountAmount)})`);
+      }
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to apply points');
+    } finally {
+      setPointsValidating(false);
+    }
+  };
+
+  const handleRemovePoints = () => {
+    setPointsToUse(0);
+    usePoints(0);
+    setPointsPreview(null);
+    toast.success('Points removed');
+  };
+
+  const handleMaxPoints = () => {
+    const maxPoints = Math.min(profile?.reward_points || 0, Math.floor(subtotal() * 10));
+    setPointsToUse(maxPoints);
   };
 
   const onSubmit = async (data: CheckoutForm) => {
@@ -92,8 +143,11 @@ export const Cart = () => {
 
       const orderResult = await response.json();
       setOrderSuccess(orderResult.id);
+      setEarnedPoints(Math.floor(finalTotal / 10));
       clearCart();
       trackEvent('checkout_complete', orderResult.id, { amount: finalTotal });
+
+      if (user) fetchProfile();
     } catch (error: any) {
       toast.error(error.message);
     } finally {
@@ -106,7 +160,23 @@ export const Cart = () => {
       <div className="w-24 h-24 bg-emerald-500/10 rounded-full flex items-center justify-center mx-auto border border-emerald-500/20"><CheckCircle2 className="w-12 h-12 text-emerald-500" /></div>
       <h2 className="text-4xl font-bold text-white tracking-tight">Order Placed!</h2>
       <p className="text-neutral-500 font-medium leading-relaxed">Thank you for your order. We've sent a confirmation message. Order ID: #{orderSuccess.slice(0, 8)}</p>
-      <Link to="/" className="inline-block bg-white text-black px-10 py-4 rounded-2xl font-bold hover:bg-emerald-500 transition-all shadow-xl">Back to Storefront</Link>
+      {earnedPoints > 0 && (
+        <motion.div
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ delay: 0.3 }}
+          className="bg-emerald-500/10 border border-emerald-500/20 rounded-2xl p-6 space-y-2 inline-block"
+        >
+          <div className="flex items-center justify-center gap-2 text-emerald-500">
+            <Sparkles className="w-5 h-5" />
+            <span className="text-lg font-black">You'll earn {earnedPoints} points!</span>
+          </div>
+          <p className="text-neutral-500 text-xs">Points are credited when your order is confirmed. ≈ {formatPrice(earnedPoints / 10)} value</p>
+        </motion.div>
+      )}
+      <div className="pt-4">
+        <Link to="/" className="inline-block bg-white text-black px-10 py-4 rounded-2xl font-bold hover:bg-emerald-500 transition-all shadow-xl">Back to Storefront</Link>
+      </div>
     </div>
   );
 
@@ -226,16 +296,87 @@ export const Cart = () => {
               <div className="pt-8 border-t border-neutral-800 flex justify-between items-end"><span className="text-white font-black uppercase text-[10px] tracking-widest mb-2">Total Due</span><span className="text-5xl font-bold text-white tracking-tighter">{formatPrice(finalTotal)}</span></div>
             </div>
 
+            {/* Points Earnings Preview */}
+            {potentialEarnPoints > 0 && !isCheckingOut && (
+              <div className="flex items-center gap-2 bg-emerald-500/5 border border-emerald-500/10 rounded-2xl px-4 py-3">
+                <Gift className="w-4 h-4 text-emerald-500 shrink-0" />
+                <p className="text-emerald-500 text-[11px] font-bold">You'll earn <span className="font-black">{potentialEarnPoints} points</span> on this order!</p>
+              </div>
+            )}
+
+            {/* Points Redemption Section */}
             {user && !isCheckingOut && (
-              <div className="pt-8 border-t border-neutral-800 space-y-6">
-                <div className="flex items-center justify-between text-[10px] font-black uppercase text-neutral-600 tracking-widest px-1">
-                  <span>Growth Loyalty</span>
-                  <span className="text-emerald-500 flex items-center gap-1.5 font-bold"><Sparkles className="w-3 h-3" />{profile?.reward_points || 0} Available</span>
+              <div className="pt-8 border-t border-neutral-800 space-y-5">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Coins className="w-4 h-4 text-emerald-500" />
+                    <span className="text-[10px] font-black uppercase text-neutral-500 tracking-widest">Use Reward Points</span>
+                  </div>
+                  <span className="text-emerald-500 text-[11px] font-bold flex items-center gap-1">
+                    <Sparkles className="w-3 h-3" />{profile?.reward_points || 0} Available
+                  </span>
                 </div>
-                <div className="flex gap-2">
-                  <input type="number" value={pointsToUse} onChange={e => setPointsToUse(Number(e.target.value))} className="flex-1 bg-black border border-neutral-800 rounded-2xl px-6 py-4 text-sm text-white focus:border-emerald-500 outline-none font-bold" placeholder="Amount..." />
-                  <button onClick={handleApplyPoints} className="bg-emerald-500 text-black px-6 py-4 rounded-2xl text-[10px] font-black uppercase hover:bg-emerald-400 transition-all shadow-lg">Apply</button>
-                </div>
+
+                {(profile?.reward_points || 0) > 0 ? (
+                  <div className="space-y-3">
+                    <div className="flex gap-2">
+                      <div className="relative flex-1">
+                        <input
+                          type="number"
+                          value={pointsToUse}
+                          onChange={e => {
+                            setPointsToUse(Number(e.target.value));
+                            setPointsPreview(null);
+                          }}
+                          className="w-full bg-black border border-neutral-800 rounded-2xl px-6 py-4 text-sm text-white focus:border-emerald-500 outline-none font-bold pr-16"
+                          placeholder="Points..."
+                          min={0}
+                          max={profile?.reward_points || 0}
+                        />
+                        <button
+                          onClick={handleMaxPoints}
+                          className="absolute right-2 top-1/2 -translate-y-1/2 text-[9px] font-black uppercase text-emerald-500 bg-emerald-500/10 px-2.5 py-1.5 rounded-xl hover:bg-emerald-500/20 transition-colors"
+                        >
+                          MAX
+                        </button>
+                      </div>
+                      {rewardPointsUsed > 0 ? (
+                        <button
+                          onClick={handleRemovePoints}
+                          className="bg-neutral-800 text-neutral-400 px-4 py-4 rounded-2xl text-[10px] font-black uppercase hover:bg-red-500/10 hover:text-red-400 transition-all"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      ) : (
+                        <button
+                          onClick={handleApplyPoints}
+                          disabled={pointsValidating || pointsToUse <= 0}
+                          className="bg-emerald-500 text-black px-6 py-4 rounded-2xl text-[10px] font-black uppercase hover:bg-emerald-400 transition-all shadow-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                        >
+                          {pointsValidating ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Apply'}
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Discount preview */}
+                    {pointsToUse > 0 && !rewardPointsUsed && (
+                      <p className="text-neutral-500 text-[11px] font-bold px-1">
+                        {pointsToUse} pts = <span className="text-emerald-500">{formatPrice(pointsToUse / 10)} discount</span>
+                      </p>
+                    )}
+
+                    {rewardPointsUsed > 0 && (
+                      <div className="bg-emerald-500/5 border border-emerald-500/10 rounded-xl px-4 py-2.5">
+                        <p className="text-emerald-500 text-[11px] font-bold flex items-center gap-1.5">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          {rewardPointsUsed} points applied → {formatPrice(rewardPointsUsed / 10)} off
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-neutral-600 text-xs font-bold">No points available. Earn points by placing orders!</p>
+                )}
               </div>
             )}
 
