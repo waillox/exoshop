@@ -5,7 +5,6 @@ import { MainLayout } from './components/MainLayout';
 import { Home } from './pages/Home';
 import { ProductDetail } from './pages/ProductDetail';
 import { Cart } from './pages/Cart';
-import { AdminDashboard } from './pages/AdminDashboard';
 import { Auth } from './pages/Auth';
 import { Profile } from './pages/Profile';
 import { Wishlist } from './pages/Wishlist';
@@ -13,6 +12,22 @@ import { useAuth } from './store/useAuth';
 import { useI18n } from './lib/i18n';
 import { useTheme } from './store/useTheme';
 import { isAdmin } from './lib/utils';
+
+// Admin System Imports
+import { AdminLayout } from './admin/layout/AdminLayout';
+import { Dashboard as AdminDashboardPage } from './admin/pages/Dashboard';
+import { Products as AdminProducts } from './admin/pages/Products';
+import { Orders as AdminOrders } from './admin/pages/Orders';
+import { Customers as AdminCustomers } from './admin/pages/Customers';
+import { Marketing as AdminMarketing } from './admin/pages/Marketing';
+import { Analytics as AdminAnalytics } from './admin/pages/Analytics';
+import { Reviews as AdminReviews } from './admin/pages/Reviews';
+import { Wishlist as AdminWishlist } from './admin/pages/Wishlist';
+import { Settings as AdminSettings } from './admin/pages/Settings';
+import { Categories as AdminCategories } from './admin/pages/Categories';
+import { Inventory as AdminInventory } from './admin/pages/Inventory';
+import { FlashSales as AdminFlashSales } from './admin/pages/FlashSales';
+import { AbandonedCarts as AdminAbandonedCarts } from './admin/pages/AbandonedCarts';
 
 function App() {
   const { init: initAuth, user, loading: authLoading } = useAuth();
@@ -32,7 +47,6 @@ function App() {
   if (authLoading) {
     return (
       <div className="min-h-screen bg-[#0a0a0a] flex flex-col items-center justify-center gap-8">
-        {/* Glow orb */}
         <div className="relative">
           <div className="absolute inset-0 w-20 h-20 rounded-full bg-emerald-500/20 blur-xl animate-pulse" />
           <div className="relative w-20 h-20 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center animate-pulse">
@@ -49,29 +63,6 @@ function App() {
 
   return (
     <Router>
-      <MainLayout>
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/product/:id" element={<ProductDetail />} />
-          <Route path="/cart" element={<Cart />} />
-
-          {/* Protected Admin Route */}
-          <Route
-            path="/admin"
-            element={
-              isAdmin(user)
-                ? <AdminDashboard />
-                : <Navigate to="/" replace />
-            }
-          />
-
-          <Route path="/auth" element={!user ? <Auth /> : <Navigate to="/profile" replace />} />
-          <Route path="/profile" element={user ? <Profile /> : <Navigate to="/auth" replace />} />
-          <Route path="/wishlist" element={<Wishlist />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </MainLayout>
-
       <Toaster
         position="bottom-right"
         toastOptions={{
@@ -89,6 +80,43 @@ function App() {
           },
         }}
       />
+
+      <Routes>
+        {/* Main Application Routes */}
+        <Route element={<MainLayout><Home /></MainLayout>} path="/" />
+        <Route element={<MainLayout><ProductDetail /></MainLayout>} path="/product/:id" />
+        <Route element={<MainLayout><Cart /></MainLayout>} path="/cart" />
+        <Route element={<MainLayout><Wishlist /></MainLayout>} path="/wishlist" />
+        <Route path="/auth" element={!user ? <Auth /> : <Navigate to="/profile" replace />} />
+        <Route path="/profile" element={user ? <MainLayout><Profile /></MainLayout> : <Navigate to="/auth" replace />} />
+
+        {/* New Professional Admin Routes */}
+        <Route
+          path="/admin"
+          element={
+            isAdmin(user)
+              ? <AdminLayout />
+              : <Navigate to="/" replace />
+          }
+        >
+          <Route index element={<AdminDashboardPage />} />
+          <Route path="products" element={<AdminProducts />} />
+          <Route path="categories" element={<AdminCategories />} />
+          <Route path="inventory" element={<AdminInventory />} />
+          <Route path="orders" element={<AdminOrders />} />
+          <Route path="customers" element={<AdminCustomers />} />
+          <Route path="marketing" element={<AdminMarketing />} />
+          <Route path="marketing/coupons" element={<AdminMarketing />} />
+          <Route path="marketing/flash-sales" element={<AdminFlashSales />} />
+          <Route path="marketing/abandoned" element={<AdminAbandonedCarts />} />
+          <Route path="analytics" element={<AdminAnalytics />} />
+          <Route path="reviews" element={<AdminReviews />} />
+          <Route path="wishlist" element={<AdminWishlist />} />
+          <Route path="settings" element={<AdminSettings />} />
+        </Route>
+
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
     </Router>
   );
 }
