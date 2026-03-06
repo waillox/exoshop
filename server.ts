@@ -66,8 +66,11 @@ app.post("/api/orders", async (req, res) => {
 
       // 1. Base Price (Flash Sale aware)
       const isFlashSale = product.flash_sale_price && product.flash_sale_end && new Date(product.flash_sale_end) > new Date();
-      const currentPrice = isFlashSale ? Number(product.flash_sale_price) : product.price;
+      const currentPrice = isFlashSale ? Number(product.flash_sale_price) : Number(product.price);
       calculatedSubtotal += currentPrice * item.quantity;
+
+      // Store the server-verified price into the item object for accurate insertion into order_items
+      item.verifiedPrice = currentPrice;
 
       // 2. Dynamic Discount Rules
       const rules = product.discount_rules || [];
@@ -125,7 +128,12 @@ app.post("/api/orders", async (req, res) => {
     for (const item of items) {
       const { error: itemError } = await supabaseAdmin
         .from("order_items")
-        .insert([{ order_id: order.id, product_id: item.id, quantity: item.quantity, price_at_time: item.price }]);
+        .insert([{
+          order_id: order.id,
+          product_id: item.id,
+          quantity: item.quantity,
+          price_at_time: item.verifiedPrice || item.price
+        }]);
       if (itemError) throw itemError;
 
       // Update Stock

@@ -37,7 +37,7 @@ export const AbandonedCarts = () => {
         try {
             // Simplified fetch - normally joined with profiles
             const { data, error } = await supabase
-                .from('carts') // Assuming a carts table exists for session persistence
+                .from('abandoned_carts')
                 .select('*, profile:profiles(full_name, email)')
                 .order('updated_at', { ascending: false });
 
@@ -46,7 +46,7 @@ export const AbandonedCarts = () => {
                     ...c,
                     user_name: c.profile?.full_name || 'Anonymous Node',
                     user_email: c.profile?.email || 'unknown@endpoint.io',
-                    total: Array.isArray(c.items) ? c.items.reduce((acc: number, item: any) => acc + (item.price * item.quantity), 0) : 0
+                    total: c.total_amount || 0
                 }));
                 setCarts(formatted);
             }

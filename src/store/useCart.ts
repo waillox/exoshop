@@ -118,7 +118,7 @@ export const useCart = create<CartStore>()(
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               guest_id,
-              items: items.map(i => ({ id: i.id, name: i.name, price: i.price, quantity: i.quantity })),
+              items: items.map(i => ({ id: i.id, name: i.name, price: i.price, quantity: i.quantity, image_url: i.image_url })),
               total_amount: total()
             })
           });

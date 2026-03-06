@@ -13,7 +13,7 @@ import { cn, formatPrice } from '../../lib/utils';
 import { Card, CardHeader, CardTitle, CardContent, Badge, Button, Input } from '../components/ui';
 import toast from 'react-hot-toast';
 
-const CATEGORIES = ['General', 'Smartphones', 'Laptops', 'Audio', 'Accessories', 'Gaming'];
+// Dynamic CATEGORIES will be fetched from DB
 
 type EditorTab = 'general' | 'inventory' | 'pricing' | 'marketing';
 
@@ -31,10 +31,21 @@ export const Products = () => {
     const [isSaving, setIsSaving] = useState(false);
     const [isDeleting, setIsDeleting] = useState<string | null>(null);
     const [isUploading, setIsUploading] = useState(false);
+    const [categories, setCategories] = useState<string[]>([]);
 
     useEffect(() => {
         fetchProducts();
+        fetchCategories();
     }, []);
+
+    async function fetchCategories() {
+        try {
+            const { data } = await supabase.from('categories').select('name');
+            if (data) setCategories(data.map(c => c.name));
+        } catch (e) {
+            setCategories(['General']);
+        }
+    }
 
     async function fetchProducts() {
         setLoading(true);
@@ -199,7 +210,7 @@ export const Products = () => {
                                 </button>
                                 <div className="absolute top-full left-0 mt-2 w-48 bg-[#111] border border-white/10 rounded-xl shadow-2xl opacity-0 invisible group-hover/cat:opacity-100 group-hover/cat:visible transition-all z-50">
                                     <div className="p-2 space-y-1">
-                                        {CATEGORIES.map(cat => (
+                                        {categories.map(cat => (
                                             <button
                                                 key={cat}
                                                 onClick={() => setCategoryFilter(cat)}
@@ -466,7 +477,7 @@ export const Products = () => {
                                                             value={editingProduct?.category || 'General'}
                                                             onChange={(e) => updateEditingProduct({ category: e.target.value })}
                                                         >
-                                                            {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+                                                            {categories.map(c => <option key={c} value={c}>{c}</option>)}
                                                         </select>
                                                     </div>
                                                     <div className="flex items-end">

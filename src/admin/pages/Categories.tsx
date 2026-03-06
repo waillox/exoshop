@@ -33,14 +33,12 @@ export const Categories = () => {
         setLoading(true);
         try {
             const { data, error } = await supabase
-                .from('categories')
+                .from('category_stats')
                 .select('*')
                 .order('name');
 
             if (data) {
-                // Mock product count for now
-                const formatted = data.map(c => ({ ...c, product_count: Math.floor(Math.random() * 50) + 1 }));
-                setCategories(formatted);
+                setCategories(data);
             }
             if (error) throw error;
         } catch (error: any) {
